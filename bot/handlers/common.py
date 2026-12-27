@@ -4,6 +4,7 @@ import logging
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from bot.database.db import Database, Profile
@@ -13,38 +14,57 @@ from bot.keyboards.inline import (
 )
 from bot.keyboards.reply import main_menu_keyboard
 from bot.utils.formatters import format_profile_caption, format_user_link
+from bot.utils.i18n import DEFAULT_LANG, normalize_lang, t
 
 logger = logging.getLogger(__name__)
+
+
+async def get_user_lang(
+    db: Database,
+    user_id: int,
+    state: FSMContext | None = None,
+) -> str:
+    profile = await db.get_profile(user_id)
+    if profile:
+        return normalize_lang(profile.lang)
+    if state is not None:
+        data = await state.get_data()
+        if data.get("lang") in ("kk", "ru"):
+            return str(data["lang"])
+    return DEFAULT_LANG
 
 
 async def send_main_menu(
     message: Message,
     db: Database,
-    text: str = "Басты мәзір 👇",
+    text: str | None = None,
+    *,
+    user_id: int | None = None,
+    lang: str | None = None,
 ) -> None:
-    user_id = message.from_user.id if message.from_user else message.chat.id
-    likes_count = await db.count_incoming_likes(user_id)
+    uid = user_id or (message.from_user.id if message.from_user else message.chat.id)
+    resolved_lang = normalize_lang(lang) if lang else await db.get_lang(uid)
+    likes_count = await db.count_incoming_likes(uid)
     await message.answer(
-        text,
-        reply_markup=main_menu_keyboard(likes_count),
+        text if text is not None else t(resolved_lang, "main_menu"),
+        reply_markup=main_menu_keyboard(likes_count, lang=resolved_lang),
     )
 
 
 async def notify_incoming_like(
     bot: Bot,
+    db: Database,
     to_user_id: int,
     *,
     has_message: bool = False,
 ) -> None:
-    if has_message:
-        text = "💌 Сізге біреу хатпен лайк жіберді!\nКөру үшін батырманы басыңыз 👇"
-    else:
-        text = "❤️ Біреуге сіздің анкетаңыз ұнады!\nКім екенін көреміз бе?"
+    recipient_lang = await db.get_lang(to_user_id)
+    text = t(recipient_lang, "notify_like_msg" if has_message else "notify_like")
     try:
         await bot.send_message(
             chat_id=to_user_id,
             text=text,
-            reply_markup=incoming_like_notify_keyboard(),
+            reply_markup=incoming_like_notify_keyboard(lang=recipient_lang),
         )
     except TelegramAPIError as exc:
         logger.warning("Could not notify user %s about like: %s", to_user_id, exc)
@@ -55,16 +75,17 @@ async def notify_mutual_match(
     user_a: Profile,
     user_b: Profile,
 ) -> None:
-    """Send mutual match cards to both users."""
+    """Send mutual match cards to both users in their own language."""
     pairs = ((user_a, user_b), (user_b, user_a))
     for receiver, partner in pairs:
-        caption = (
-            "🎉 <b>Өзара лайк! Құттықтаймыз!</b>\n"
-            f"Жұбыңыз: {format_user_link(partner)}\n\n"
-            f"{format_profile_caption(partner)}\n\n"
-            "Алғашқы хабарламаны жазып, әңгіме бастаңыз 💬"
+        lang = normalize_lang(receiver.lang)
+        caption = t(
+            lang,
+            "match_card",
+            partner=format_user_link(partner),
+            caption=format_profile_caption(partner, lang=lang),
         )
-        kb = match_open_profile_keyboard(partner.user_id, partner.username)
+        kb = match_open_profile_keyboard(partner.user_id, partner.username, lang=lang)
         try:
             if partner.media_type == "video":
                 await bot.send_video(

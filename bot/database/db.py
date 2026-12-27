@@ -26,9 +26,11 @@ class Profile:
     media_file_id: str
     is_active: bool
     reports_count: int = 0
+    lang: str = "kk"
 
     @classmethod
     def from_row(cls, row: aiosqlite.Row) -> Profile:
+        keys = row.keys()
         return cls(
             user_id=row["user_id"],
             username=row["username"],
@@ -43,6 +45,7 @@ class Profile:
             media_file_id=row["media_file_id"],
             is_active=bool(row["is_active"]),
             reports_count=row["reports_count"] or 0,
+            lang=row["lang"] if "lang" in keys and row["lang"] in ("kk", "ru") else "kk",
         )
 
 
@@ -96,6 +99,7 @@ class Database:
                 media_file_id TEXT NOT NULL,
                 is_active INTEGER NOT NULL DEFAULT 1,
                 reports_count INTEGER NOT NULL DEFAULT 0,
+                lang TEXT NOT NULL DEFAULT 'kk' CHECK(lang IN ('kk', 'ru')),
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
@@ -142,6 +146,12 @@ class Database:
                 ON reactions(from_user_id);
             """
         )
+        cursor = await self.conn.execute("PRAGMA table_info(users)")
+        cols = {row["name"] for row in await cursor.fetchall()}
+        if "lang" not in cols:
+            await self.conn.execute(
+                "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'kk'"
+            )
         await self.conn.commit()
 
     async def upsert_profile(
@@ -159,14 +169,16 @@ class Database:
         media_type: str,
         media_file_id: str,
         is_active: bool = True,
+        lang: str = "kk",
     ) -> None:
         clean_city = city.strip()
+        clean_lang = lang if lang in ("kk", "ru") else "kk"
         await self.conn.execute(
             """
             INSERT INTO users (
                 user_id, username, first_name, name, age, city, city_normalized,
-                gender, looking_for, bio, media_type, media_file_id, is_active, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                gender, looking_for, bio, media_type, media_file_id, is_active, lang, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(user_id) DO UPDATE SET
                 username = excluded.username,
                 first_name = excluded.first_name,
@@ -180,6 +192,7 @@ class Database:
                 media_type = excluded.media_type,
                 media_file_id = excluded.media_file_id,
                 is_active = excluded.is_active,
+                lang = excluded.lang,
                 updated_at = CURRENT_TIMESTAMP
             """,
             (
@@ -196,6 +209,7 @@ class Database:
                 media_type,
                 media_file_id,
                 int(is_active),
+                clean_lang,
             ),
         )
         await self.conn.commit()
@@ -207,6 +221,16 @@ class Database:
         )
         row = await cursor.fetchone()
         return Profile.from_row(row) if row else None
+
+    async def get_lang(self, user_id: int, default: str = "kk") -> str:
+        cursor = await self.conn.execute(
+            "SELECT lang FROM users WHERE user_id = ?",
+            (user_id,),
+        )
+        row = await cursor.fetchone()
+        if row and row["lang"] in ("kk", "ru"):
+            return str(row["lang"])
+        return default
 
     async def touch_user_meta(
         self, user_id: int, username: str | None, first_name: str
@@ -222,9 +246,12 @@ class Database:
         await self.conn.commit()
 
     async def update_field(self, user_id: int, field: str, value: Any) -> None:
-        allowed = {"name", "age", "city", "bio", "gender", "looking_for", "is_active"}
+        allowed = {"name", "age", "city", "bio", "gender", "looking_for", "is_active", "lang"}
         if field not in allowed:
             raise ValueError(f"Unsupported field update: {field}")
+
+        if field == "lang":
+            value = value if value in ("kk", "ru") else "kk"
 
         if field == "city":
             clean_city = str(value).strip()

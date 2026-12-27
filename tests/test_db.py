@@ -135,3 +135,31 @@ async def test_reports_auto_hide_profile(tmp_path: Path) -> None:
         assert spammer.reports_count == 2
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_language_persistence_and_i18n(tmp_path: Path) -> None:
+    from bot.utils.i18n import TEXTS, all_texts, t
+
+    for key, entry in TEXTS.items():
+        assert "kk" in entry and entry["kk"], f"Missing kk text for {key}"
+        assert "ru" in entry and entry["ru"], f"Missing ru text for {key}"
+
+    assert t("kk", "btn_browse") == "🔥 Анкеталарды қарау"
+    assert t("ru", "btn_browse") == "🔥 Смотреть анкеты"
+    assert all_texts("btn_browse") == {"🔥 Анкеталарды қарау", "🔥 Смотреть анкеты"}
+
+    db = Database(tmp_path / "lang.db")
+    await db.connect()
+    try:
+        assert await db.get_lang(777) == "kk"
+        await _add_user(db, 777, "Асқар", 24, "Алматы", "male", "female")
+        assert await db.get_lang(777) == "kk"
+
+        await db.update_field(777, "lang", "ru")
+        assert await db.get_lang(777) == "ru"
+        prof = await db.get_profile(777)
+        assert prof is not None and prof.lang == "ru"
+    finally:
+        await db.close()
+

@@ -7,21 +7,14 @@ from aiogram.types import CallbackQuery, Message
 
 from bot.config import Config
 from bot.database.db import Database
-from bot.handlers.common import send_main_menu
-from bot.keyboards.inline import start_registration_keyboard
-from bot.keyboards.reply import BTN_HELP
+from bot.handlers.common import get_user_lang, send_main_menu
+from bot.keyboards.inline import (
+    language_inline_keyboard,
+    start_registration_keyboard,
+)
+from bot.utils.i18n import all_texts, normalize_lang, t
 
 router = Router(name="start")
-
-RULES_TEXT = (
-    "ℹ️ <b>Sezym — танысу ботының ережелері</b>\n\n"
-    "1. Басқа қатысушыларға құрметпен қараңыз.\n"
-    "2. Шынайы фото мен ақпарат жүктеңіз.\n"
-    "3. Спам, жарнама және бейәдеп контент жіберуге тыйым салынады.\n"
-    "4. Өзара лайк (❤️) болғанда екі жаққа да профиль сілтемесі ашылады.\n"
-    "5. Күмәнді анкета көрсеңіз — «⚠️ Шағымдану» батырмасын басыңыз.\n\n"
-    "Сәтті танысу мен шынайы махаббат тілейміз! 💘"
-)
 
 
 @router.message(CommandStart())
@@ -37,23 +30,75 @@ async def cmd_start(message: Message, state: FSMContext, db: Database) -> None:
         await send_main_menu(
             message,
             db,
-            f"Қайта оралдыңыз, {profile.name}! 💘\nНе істейміз?",
+            t(profile.lang, "welcome_back", name=profile.name),
+            user_id=user.id,
+            lang=profile.lang,
         )
         return
 
     await message.answer(
-        "Сәлем! 💘 <b>Sezym</b> — махаббат пен жаңа таныстықтар ботына қош келдіңіз!\n\n"
-        "Мұнда өзіңізге сай жанды тауып, лайк басып, хат қалдыра аласыз.\n"
-        "Бастау үшін қысқа анкета толтырайық 👇",
-        parse_mode="HTML",
-        reply_markup=start_registration_keyboard(),
+        t("kk", "choose_lang"),
+        reply_markup=language_inline_keyboard(),
     )
 
 
+@router.message(Command("lang"))
+async def cmd_lang(message: Message) -> None:
+    await message.answer(
+        t("kk", "choose_lang"),
+        reply_markup=language_inline_keyboard(),
+    )
+
+
+@router.callback_query(F.data.startswith("lang:"))
+async def cb_choose_lang(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    lang = normalize_lang((callback.data or "").split(":", 1)[1])
+    user_id = callback.from_user.id
+    profile = await db.get_profile(user_id)
+
+    await callback.answer(t(lang, "lang_changed"))
+    if profile:
+        await db.update_field(user_id, "lang", lang)
+        if callback.message:
+            try:
+                await callback.message.edit_reply_markup(reply_markup=None)
+            except Exception:
+                pass
+            await send_main_menu(
+                callback.message,
+                db,
+                t(lang, "lang_changed"),
+                user_id=user_id,
+                lang=lang,
+            )
+        return
+
+    await state.update_data(lang=lang)
+    if callback.message:
+        try:
+            await callback.message.edit_text(
+                t(lang, "welcome_new"),
+                parse_mode="HTML",
+                reply_markup=start_registration_keyboard(lang=lang),
+            )
+        except Exception:
+            await callback.message.answer(
+                t(lang, "welcome_new"),
+                parse_mode="HTML",
+                reply_markup=start_registration_keyboard(lang=lang),
+            )
+
+
 @router.message(Command("help"))
-@router.message(F.text == BTN_HELP)
-async def cmd_help(message: Message) -> None:
-    await message.answer(RULES_TEXT, parse_mode="HTML")
+@router.message(F.text.in_(all_texts("btn_help")))
+async def cmd_help(message: Message, state: FSMContext, db: Database) -> None:
+    user_id = message.from_user.id if message.from_user else message.chat.id
+    lang = await get_user_lang(db, user_id, state)
+    await message.answer(t(lang, "rules"), parse_mode="HTML")
 
 
 @router.callback_query(F.data == "menu:home")
@@ -61,7 +106,14 @@ async def cb_home(callback: CallbackQuery, state: FSMContext, db: Database) -> N
     await state.clear()
     await callback.answer()
     if callback.message:
-        await send_main_menu(callback.message, db, "Басты мәзір 👇")
+        lang = await db.get_lang(callback.from_user.id)
+        await send_main_menu(
+            callback.message,
+            db,
+            t(lang, "main_menu"),
+            user_id=callback.from_user.id,
+            lang=lang,
+        )
 
 
 @router.message(Command("stats"))
@@ -70,14 +122,6 @@ async def cmd_stats(message: Message, db: Database, config: Config) -> None:
     if not user or user.id not in config.admin_ids:
         return
 
+    lang = await db.get_lang(user.id)
     stats = await db.get_stats()
-    await message.answer(
-        "📊 <b>Бот статистикасы</b>\n\n"
-        f"• Барлық анкеталар: <b>{stats['total_users']}</b>\n"
-        f"• Белсенді анкеталар: <b>{stats['active_users']}</b>\n"
-        f"• Ұлдар: <b>{stats['male_users']}</b> | Қыздар: <b>{stats['female_users']}</b>\n"
-        f"• Барлық лайктар: <b>{stats['total_likes']}</b>\n"
-        f"• Өзара жұптар (мэтч): <b>{stats['total_matches']}</b>\n"
-        f"• Шағымдар: <b>{stats['total_reports']}</b>",
-        parse_mode="HTML",
-    )
+    await message.answer(t(lang, "stats", **stats), parse_mode="HTML")

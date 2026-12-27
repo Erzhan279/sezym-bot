@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 
+from bot.utils.i18n import t
+
 BTN_BROWSE = "🔥 Анкеталарды қарау"
 BTN_MY_PROFILE = "👤 Менің анкетам"
 BTN_LIKES = "💌 Лайктар"
@@ -30,60 +32,72 @@ POPULAR_CITIES = [
 ]
 
 
-def main_menu_keyboard(incoming_likes_count: int = 0) -> ReplyKeyboardMarkup:
+def main_menu_keyboard(incoming_likes_count: int = 0, lang: str = "kk") -> ReplyKeyboardMarkup:
+    base_likes = t(lang, "btn_likes")
     likes_label = (
-        f"{BTN_LIKES} ({incoming_likes_count})"
+        f"{base_likes} ({incoming_likes_count})"
         if incoming_likes_count > 0
-        else BTN_LIKES
+        else base_likes
     )
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text=BTN_BROWSE)],
-            [KeyboardButton(text=likes_label), KeyboardButton(text=BTN_MATCHES)],
-            [KeyboardButton(text=BTN_MY_PROFILE), KeyboardButton(text=BTN_HELP)],
+            [KeyboardButton(text=t(lang, "btn_browse"))],
+            [KeyboardButton(text=likes_label), KeyboardButton(text=t(lang, "btn_matches"))],
+            [KeyboardButton(text=t(lang, "btn_my_profile")), KeyboardButton(text=t(lang, "btn_help"))],
         ],
         resize_keyboard=True,
     )
 
 
-def gender_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=BTN_GENDER_MALE), KeyboardButton(text=BTN_GENDER_FEMALE)]],
-        resize_keyboard=True,
-        one_time_keyboard=True,
-    )
-
-
-def looking_for_keyboard() -> ReplyKeyboardMarkup:
+def gender_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text=BTN_LOOKING_FEMALE), KeyboardButton(text=BTN_LOOKING_MALE)],
-            [KeyboardButton(text=BTN_LOOKING_ANY)],
+            [
+                KeyboardButton(text=t(lang, "btn_gender_male")),
+                KeyboardButton(text=t(lang, "btn_gender_female")),
+            ]
         ],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
 
 
-def city_keyboard() -> ReplyKeyboardMarkup:
+def looking_for_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=t(lang, "btn_looking_female")),
+                KeyboardButton(text=t(lang, "btn_looking_male")),
+            ],
+            [KeyboardButton(text=t(lang, "btn_looking_any"))],
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
+
+
+def city_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
     rows = [
         [KeyboardButton(text=city) for city in pair]
         for pair in POPULAR_CITIES
     ]
-    rows.append([KeyboardButton(text=BTN_CANCEL)])
+    rows.append([KeyboardButton(text=t(lang, "btn_cancel"))])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-def skip_or_cancel_keyboard() -> ReplyKeyboardMarkup:
+def skip_or_cancel_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=BTN_SKIP)], [KeyboardButton(text=BTN_CANCEL)]],
+        keyboard=[
+            [KeyboardButton(text=t(lang, "btn_skip"))],
+            [KeyboardButton(text=t(lang, "btn_cancel"))],
+        ],
         resize_keyboard=True,
     )
 
 
-def cancel_keyboard() -> ReplyKeyboardMarkup:
+def cancel_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=BTN_CANCEL)]],
+        keyboard=[[KeyboardButton(text=t(lang, "btn_cancel"))]],
         resize_keyboard=True,
     )
 
@@ -102,9 +116,9 @@ def feed_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-def use_telegram_name_keyboard(first_name: str | None) -> ReplyKeyboardMarkup:
+def use_telegram_name_keyboard(first_name: str | None, lang: str = "kk") -> ReplyKeyboardMarkup:
     rows = []
     if first_name and first_name.strip():
         rows.append([KeyboardButton(text=first_name.strip()[:40])])
-    rows.append([KeyboardButton(text=BTN_CANCEL)])
+    rows.append([KeyboardButton(text=t(lang, "btn_cancel"))])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True, one_time_keyboard=True)

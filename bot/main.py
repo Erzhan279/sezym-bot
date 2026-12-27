@@ -22,9 +22,10 @@ logger = logging.getLogger(__name__)
 
 async def _set_bot_commands(bot: Bot) -> None:
     commands = [
-        BotCommand(command="start", description="Ботты бастау / Басты мәзір"),
-        BotCommand(command="register", description="Анкетаны қайта толтыру"),
-        BotCommand(command="help", description="Ережелер мен көмек"),
+        BotCommand(command="start", description="Бастау / Старт"),
+        BotCommand(command="lang", description="Тілді ауыстыру / Сменить язык"),
+        BotCommand(command="register", description="Анкетаны қайта толтыру / Заполнить заново"),
+        BotCommand(command="help", description="Ережелер / Правила"),
     ]
     await bot.set_my_commands(commands)
 
