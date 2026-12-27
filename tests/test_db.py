@@ -37,8 +37,20 @@ async def _add_user(
 
 
 def test_normalize_city() -> None:
+    from bot.keyboards.reply import POPULAR_CITIES_KK, POPULAR_CITIES_RU, city_keyboard
+
     assert normalize_city("  Алматы  ") == "алматы"
     assert normalize_city("Астана   қаласы") == "астана қаласы"
+    assert normalize_city("Қарағанды") == normalize_city("Караганда")
+    assert normalize_city("Өскемен") == normalize_city("Усть-Каменогорск")
+    assert normalize_city("Петропавл") == normalize_city("Петропавловск")
+    assert normalize_city("Алма-Ата") == "алматы"
+
+    kk_count = sum(len(row) for row in POPULAR_CITIES_KK)
+    ru_count = sum(len(row) for row in POPULAR_CITIES_RU)
+    assert kk_count == ru_count >= 30
+    assert len(city_keyboard("kk").keyboard) == len(POPULAR_CITIES_KK) + 1
+    assert len(city_keyboard("ru").keyboard) == len(POPULAR_CITIES_RU) + 1
 
 
 @pytest.mark.asyncio

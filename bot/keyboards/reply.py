@@ -24,12 +24,37 @@ BTN_LIKE_MSG = "💌"
 BTN_DISLIKE = "👎"
 BTN_SLEEP = "💤"
 
-POPULAR_CITIES = [
-    ["Алматы", "Астана"],
-    ["Шымкент", "Қарағанды"],
-    ["Ақтөбе", "Атырау"],
-    ["Тараз", "Павлодар"],
+POPULAR_CITIES_KK = [
+    ["Алматы", "Астана", "Шымкент"],
+    ["Қарағанды", "Ақтөбе", "Атырау"],
+    ["Тараз", "Павлодар", "Өскемен"],
+    ["Семей", "Ақтау", "Орал"],
+    ["Қостанай", "Қызылорда", "Петропавл"],
+    ["Түркістан", "Талдықорған", "Көкшетау"],
+    ["Жезқазған", "Қонаев", "Теміртау"],
+    ["Екібастұз", "Рудный", "Жаңаөзен"],
+    ["Балқаш", "Сәтбаев", "Кентау"],
+    ["Құлсары", "Байқоңыр", "Қаскелең"],
+    ["Талғар", "Есік", "Шу"],
+    ["Арыс", "Ақсу", "Степногорск"],
 ]
+
+POPULAR_CITIES_RU = [
+    ["Алматы", "Астана", "Шымкент"],
+    ["Караганда", "Актобе", "Атырау"],
+    ["Тараз", "Павлодар", "Усть-Каменогорск"],
+    ["Семей", "Актау", "Уральск"],
+    ["Костанай", "Кызылорда", "Петропавловск"],
+    ["Туркестан", "Талдыкорган", "Кокшетау"],
+    ["Жезказган", "Конаев", "Темиртау"],
+    ["Экибастуз", "Рудный", "Жанаозен"],
+    ["Балхаш", "Сатпаев", "Кентау"],
+    ["Кульсары", "Байконур", "Каскелен"],
+    ["Талгар", "Есик", "Шу"],
+    ["Арысь", "Аксу", "Степногорск"],
+]
+
+POPULAR_CITIES = POPULAR_CITIES_KK
 
 
 def main_menu_keyboard(incoming_likes_count: int = 0, lang: str = "kk") -> ReplyKeyboardMarkup:
@@ -77,9 +102,10 @@ def looking_for_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
 
 
 def city_keyboard(lang: str = "kk") -> ReplyKeyboardMarkup:
+    cities = POPULAR_CITIES_RU if lang == "ru" else POPULAR_CITIES_KK
     rows = [
-        [KeyboardButton(text=city) for city in pair]
-        for pair in POPULAR_CITIES
+        [KeyboardButton(text=city) for city in row]
+        for row in cities
     ]
     rows.append([KeyboardButton(text=t(lang, "btn_cancel"))])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
